@@ -1,5 +1,5 @@
 // London weather: the temperature is a dot-matrix display on dark frosted glass.
-const CITY = "London", URL = "https://api.open-meteo.com/v1/forecast?latitude=51.51&longitude=-0.13&current=temperature_2m,apparent_temperature,weather_code,is_day&hourly=temperature_2m,apparent_temperature,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min,weather_code&forecast_days=6&timezone=auto&timeformat=unixtime";
+const placeOf = ctx => ctx.state.place || "Weather", URL = (la, lo) => "https://api.open-meteo.com/v1/forecast?latitude=" + la + "&longitude=" + lo + "&current=temperature_2m,apparent_temperature,weather_code,is_day&hourly=temperature_2m,apparent_temperature,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min,weather_code&forecast_days=6&timezone=auto&timeformat=unixtime";
 const FULL = { maxWidth: "infinity", maxHeight: "infinity" }, LEFT = { maxWidth: "infinity", frameAlign: "leading" };
 const INK = "#FFFFFF", GRAY = "#FFFFFFB8", LINE = "#FFFFFF33", TRACK = "#FFFFFF2E";
 const GROUND = { linear: [{ light: "#3E4D47D6", dark: "#2A352FD6" }, { light: "#1E2926DB", dark: "#121A17DB" }], from: "top", to: "bottom" };
@@ -30,13 +30,16 @@ const nowOf = ctx => {
 
 widget = {
   layout: 2,
-  initialState: { w: null },
+  initialState: { w: null, place: "" },
   refreshMinutes: 30,
   async load(ctx) {
-    const r = await fetch(URL);
+    let here;   // the person's own place, about 1 km, rounded to 2 decimals for the weather
+    try { here = await location.current({ maxAge: 600, place: true }); } catch (e) { if (!ctx.state.w) throw e; ctx.state.w = null; ctx.state.place = ""; return; }
+    const r = await fetch(URL(here.latitude.toFixed(2), here.longitude.toFixed(2)));
     if (!r.ok) throw new Error("HTTP " + r.status + " for forecast: " + (await r.text()).slice(0, 200));
     const cv = v => (v == null || ctx.units.temperature !== "fahrenheit" ? v : v * 9 / 5 + 32);   // the API sends Celsius
     const d = await r.json(), c = d.current, h = d.hourly, i0 = Math.max(0, h.time.findIndex(t => t * 1000 > ctx.now - 3600000));
+    ctx.state.place = here.place?.city ?? here.place?.name ?? "";
     ctx.state.w = { at: ctx.now, zone: d.timezone, temp: cv(c.temperature_2m), feels: cv(c.apparent_temperature), code: c.weather_code, day: c.is_day === 1,
       hours: h.time.slice(i0, i0 + 30).map((t, k) => [t * 1000, cv(h.temperature_2m[i0 + k]), h.weather_code[i0 + k], h.is_day[i0 + k], cv(h.apparent_temperature[i0 + k])]),
       days: d.daily.time.map((t, k) => [t * 1000, cv(d.daily.temperature_2m_max[k]), cv(d.daily.temperature_2m_min[k]), d.daily.weather_code[k]]) };
@@ -47,10 +50,10 @@ widget = {
   lockScreen: {
     circular: ctx => { const m = nowOf(ctx); return VStack({ spacing: 0 }, Icon(m ? iconOf(m.code, m.isDay) : "cloud", { font: 17 }), Text(m ? Math.round(m.temp) + "°" : "–", { font: 17, weight: "semibold", lineLimit: 1, minScale: 0.6 })); },
     rectangular: ctx => { const m = nowOf(ctx), u = ctx.units.temperature === "celsius" ? "°C" : "°F";
-      return VStack({ align: "leading", spacing: 0, maxWidth: "infinity", frameAlign: "leading" }, Text(CITY, { font: 15, weight: "semibold", lineLimit: 1 }),
+      return VStack({ align: "leading", spacing: 0, maxWidth: "infinity", frameAlign: "leading" }, Text(placeOf(ctx), { font: 15, weight: "semibold", lineLimit: 1, privacy: true }),
         Text(m ? Math.round(m.temp) + u + " " + word(m.code) : "Loading weather", { font: 15, lineLimit: 1, minScale: 0.6 }),
         m ? Text("H:" + Math.round(m.hi) + "° L:" + Math.round(m.lo) + "°", { font: 15, lineLimit: 1, color: "secondary" }) : null); },
-    inline: ctx => { const m = nowOf(ctx); return Text(m ? Math.round(m.temp) + (ctx.units.temperature === "celsius" ? "°C " : "°F ") + word(m.code) : CITY + " weather", { lineLimit: 1 }); },
+    inline: ctx => { const m = nowOf(ctx); return Text(m ? Math.round(m.temp) + (ctx.units.temperature === "celsius" ? "°C " : "°F ") + word(m.code) : "Local weather", { lineLimit: 1 }); },
   },
   extraWide: ctx => widget.render(ctx),
   render(ctx) {
@@ -71,7 +74,7 @@ widget = {
       return List({ id: "days", spacing: 0 }, Header({ height: 32 }, g("Next days", 15, LEFT)), m.days.slice(0, rows).map(d => HStack({ spacing: 8, height: rowH, maxWidth: "infinity" },
         t(formatOf(ctx.locale, { weekday: "short", timeZone: zone }).format(new Date(d[0] + 43200000)), 15, "semibold", { width: 48, frameAlign: "leading" }), ZStack({ width: 24 }, icon(d[3], true)),   // 17 pt
         g(deg(d[2]), 15, right), ZStack({ align: "leading", width: bar, height: 8 }, Capsule({ fill: TRACK, width: bar, height: 8 }), Capsule({ fill: INK, width: Math.max(8, x(d[1]) - x(d[2])), height: 8, offset: { x: x(d[2]) } })), t(deg(d[1]), 15, "semibold", right)))); };
-    const city = (size, o = {}) => t(CITY, size, "semibold", { ...LEFT, minScale: 0.6, ...o });
+    const city = (size, o = {}) => t(placeOf(ctx), size, "semibold", { ...LEFT, minScale: 0.6, ...o });
     const now = m ? HStack({ spacing: 6 }, icon(m.code, m.isDay, 17), g(word(m.code), 15, { fixedSize: true })) : null;
     if (!m) return VStack({ align: "leading", spacing: 0, ...base }, city(f === "small" ? 17 : 20), Spacer({ minLength: 4 }), dots(null, f === "small" ? 7 : 10, 122, { opacity: 0.2 }), Spacer({ minLength: 4 }), g(ctx.loadError ? "No weather yet" : "Loading weather", 15, LEFT));
     if (f === "small") return VStack({ align: "leading", spacing: 0, ...base }, HStack({ spacing: 6, maxWidth: "infinity" }, city(17), icon(m.code, m.isDay, 17)), Spacer({ minLength: 4 }), dots(m.temp, 7, 122), Spacer({ minLength: 4 }), VStack({ align: "leading", spacing: 6, ...LEFT }, g(word(m.code), 13, LEFT), g("H:" + deg(m.hi) + " L:" + deg(m.lo), 13, LEFT)));
