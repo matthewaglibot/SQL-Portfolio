@@ -1,8 +1,8 @@
 // London weather: the temperature is a dot-matrix display on dark frosted glass.
 const placeOf = ctx => ctx.state.place || "Weather", URL = (la, lo) => "https://api.open-meteo.com/v1/forecast?latitude=" + la + "&longitude=" + lo + "&current=temperature_2m,apparent_temperature,weather_code,is_day&hourly=temperature_2m,apparent_temperature,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min,weather_code&forecast_days=6&timezone=auto&timeformat=unixtime";
 const FULL = { maxWidth: "infinity", maxHeight: "infinity" }, LEFT = { maxWidth: "infinity", frameAlign: "leading" };
-const INK = "#FFFFFF", GRAY = "#FFFFFFB8", LINE = "#FFFFFF33", TRACK = "#FFFFFF2E";
-const GROUND = { linear: [{ light: "#3E4D47D6", dark: "#2A352FD6" }, { light: "#1E2926DB", dark: "#121A17DB" }], from: "top", to: "bottom" };
+const INK = { light: "#1A1A1A", dark: "#FFFFFF" }, GRAY = { light: "#1A1A1AB3", dark: "#FFFFFFB8" }, LINE = { light: "#1A1A1A26", dark: "#FFFFFF33" }, TRACK = { light: "#1A1A1A1F", dark: "#FFFFFF2E" };
+const BG = { light: "#F7F7F7", dark: "#1C1C1E" }, GROUND = { linear: [BG, BG] };   // flat #F7F7F7 in light mode, a dark twin in dark mode
 const FORMATS = new Map(), formatOf = (locale, options) => { const key = locale + JSON.stringify(options); if (!FORMATS.has(key)) FORMATS.set(key, new Intl.DateTimeFormat(locale, options)); return FORMATS.get(key); };
 const WORDS = { 0: "Clear", 1: "Mostly clear", 2: "Partly cloudy", 3: "Overcast", 45: "Fog", 48: "Fog", 51: "Light drizzle", 53: "Drizzle", 55: "Heavy drizzle", 56: "Freezing drizzle", 57: "Freezing drizzle", 61: "Light rain", 63: "Rain", 65: "Heavy rain", 66: "Freezing rain", 67: "Freezing rain", 71: "Light snow", 73: "Snow", 75: "Heavy snow", 77: "Snow grains", 80: "Light showers", 81: "Showers", 82: "Heavy showers", 85: "Snow showers", 86: "Snow showers", 95: "Thunderstorm", 96: "Thunderstorm", 99: "Thunderstorm" };
 const word = c => WORDS[c] ?? "Cloudy";
