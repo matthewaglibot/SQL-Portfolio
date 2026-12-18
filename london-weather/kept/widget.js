@@ -2,7 +2,9 @@
 const placeOf = ctx => ctx.state.place || "Weather", URL = (la, lo) => "https://api.open-meteo.com/v1/forecast?latitude=" + la + "&longitude=" + lo + "&current=temperature_2m,apparent_temperature,weather_code,is_day&hourly=temperature_2m,apparent_temperature,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min,weather_code&forecast_days=6&timezone=auto&timeformat=unixtime";
 const FULL = { maxWidth: "infinity", maxHeight: "infinity" }, LEFT = { maxWidth: "infinity", frameAlign: "leading" };
 const INK = { light: "#1A1A1A", dark: "#FFFFFF" }, GRAY = { light: "#1A1A1AB3", dark: "#FFFFFFB8" }, LINE = { light: "#1A1A1A26", dark: "#FFFFFF33" }, TRACK = { light: "#1A1A1A1F", dark: "#FFFFFF2E" };
-const BG = { light: "#F7F7F7", dark: "#1C1C1E" }, GROUND = { linear: [BG, BG] };   // flat #F7F7F7 in light mode, a dark twin in dark mode
+// The ground follows the weather and the hour: soft tints in light mode, deep twins in dark mode. No data: flat #F7F7F7.
+const SKIES = { sun: { light: "#FFF3D6", dark: "#2E2A18" }, cloud: { light: "#E9EDF2", dark: "#222831" }, rain: { light: "#DCE6F2", dark: "#18263A" }, snow: { light: "#E8F3F8", dark: "#243342" }, storm: { light: "#DFDAEC", dark: "#2A2640" }, fog: { light: "#ECECEC", dark: "#2A2A2A" }, night: { light: "#DADFF0", dark: "#141A33" }, none: { light: "#F7F7F7", dark: "#1C1C1E" } };
+const GROUND = m => { const c = m ? m.code : 0, k = !m ? "none" : c >= 95 ? "storm" : (c >= 71 && c <= 77) || c === 85 || c === 86 ? "snow" : c >= 51 ? "rain" : c >= 45 ? "fog" : !m.isDay ? "night" : c >= 2 ? "cloud" : "sun"; return { linear: [SKIES[k], SKIES[k]] }; };
 const FORMATS = new Map(), formatOf = (locale, options) => { const key = locale + JSON.stringify(options); if (!FORMATS.has(key)) FORMATS.set(key, new Intl.DateTimeFormat(locale, options)); return FORMATS.get(key); };
 const WORDS = { 0: "Clear", 1: "Mostly clear", 2: "Partly cloudy", 3: "Overcast", 45: "Fog", 48: "Fog", 51: "Light drizzle", 53: "Drizzle", 55: "Heavy drizzle", 56: "Freezing drizzle", 57: "Freezing drizzle", 61: "Light rain", 63: "Rain", 65: "Heavy rain", 66: "Freezing rain", 67: "Freezing rain", 71: "Light snow", 73: "Snow", 75: "Heavy snow", 77: "Snow grains", 80: "Light showers", 81: "Showers", 82: "Heavy showers", 85: "Snow showers", 86: "Snow showers", 95: "Thunderstorm", 96: "Thunderstorm", 99: "Thunderstorm" };
 const word = c => WORDS[c] ?? "Cloudy";
@@ -63,7 +65,7 @@ widget = {
     const icon = (c, day, font = 17) => Icon(iconOf(c, day), { font, color: INK });
     const is12 = ctx.units.hours === 12, hour = ms => formatOf(is12 ? ctx.locale : "en-GB", { ...(is12 ? { hour: "numeric", hour12: true } : { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }), timeZone: zone }).format(new Date(ms)).replace(" ", "");
     const date = long => formatOf(ctx.locale, { weekday: long ? "long" : "short", day: "numeric", month: long ? "long" : "short", timeZone: zone }).format(new Date(ctx.now));
-    const base = { containerBackground: GROUND, color: INK, tint: INK, lineGap: 3, padding: 4, ...FULL };
+    const base = { containerBackground: GROUND(m), color: INK, tint: INK, lineGap: 3, padding: 4, ...FULL };
     const refresh = Button({ action: "refresh" }, Icon("arrow-clockwise", { label: "Refresh", font: 17, color: GRAY, width: 32, height: 32, frameAlign: "trailing" }));
     const nextRow = HStack({ spacing: 0, maxWidth: "infinity" }, g("Next hours", 15, LEFT), refresh);
     const rule = Rectangle({ fill: LINE, height: 1, maxWidth: "infinity" }), gap = Spacer({ minLength: 8 });
